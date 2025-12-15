@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY model/ model/
+
+CMD ["sh", "-c", "python model/model-train.py && python model/model-evaluate.py"]

@@ -1,0 +1,97 @@
+Architecture du projet
+
+project/
+│── model/
+│   ├── model-train.py
+│   ├── model-evaluate.py
+│   └── model.pkl      # créé après le train
+│
+│── api/
+│   └── app.py
+│
+│── monitor/
+│   └── monitor.py
+│
+│── logs/              # volume monté, pas dans le repo
+│
+│── requirements.txt
+│
+│── Dockerfile.train
+│── Dockerfile.api
+│── Dockerfile.monitor
+│── docker-compose.yml
+
+
+Comment monter les images
+
+Dockerfile.train
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY model/ model/
+
+CMD ["python", "model/model-train.py"]
+
+
+Dockerfile.api
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY api/ api/
+COPY model/ model/
+
+CMD ["uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+
+
+Dockerfile.monitor
+FROM alpine:latest
+
+WORKDIR /app
+
+# tail -F pour suivre le fichier metrics.log
+CMD ["tail", "-F", "/app/logs/metrics.log"]
+
+
+On utilise alpine car cette image est très légère. tail -F est disponible directement dans alpine (ou busybox), donc pas besoin de tout le runtime Python + pip + scikit-learn.
+
+
+
+tester api 
+
+cd cheminduprojet
+uvicorn api.app:app --reload --port 8000
+
+requete curl classe 0
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d "{\"sepal_length\":5.1,\"sepal_width\":3.5,\"petal_length\":1.4,\"petal_width\":0.2}"
+
+requete curl classe 1
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d "{\"sepal_length\":6.0,\"sepal_width\":2.9,\"petal_length\":4.5,\"petal_width\":1.5}"
+
+requete curl classe 2
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d "{\"sepal_length\":6.9,\"sepal_width\":3.1,\"petal_length\":5.4,\"petal_width\":2.1}"
+
+
+Forme du résultat attendu
+
+{"class":0}
+
+
+tuer processus api
+
+tasklist | findstr python
+
+taskkill /PID 28924 /F
+
+
+
+lancer le build à partir du docker-compose.yml
+
+docker-compose up --build

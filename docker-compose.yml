@@ -1,0 +1,41 @@
+version: '3.9'
+
+services:
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    volumes:
+      - model:/app/model
+      - logs:/app/logs
+    command: ["python", "model/model-train.py"]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: iris-api
+    depends_on:
+      - train
+    ports:
+      - "8000:8000"
+    volumes:
+      - model:/app/model
+    restart: always
+    command: uvicorn api.app:app --host 0.0.0.0 --port 8000
+
+  monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile.monitor
+    container_name: iris-monitor
+    depends_on:
+      - train
+    volumes:
+      - logs:/app/logs
+    restart: always
+    command: tail -F /app/logs/metrics.log
+
+volumes:
+  model:
+  logs:
